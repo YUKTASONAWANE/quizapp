@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Tech Quiz</title>
+    <style>
+        /* CSS STYLES */
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg: #0f172a;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --text: #f8fafc;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .quiz-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 2.5rem;
+            border-radius: 1.5rem;
+            width: 90%;
+            max-width: 550px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .screen { transition: opacity 0.3s ease; }
+        .hide { display: none; }
+
+        h1 { font-size: 2rem; margin-bottom: 0.5rem; color: var(--primary); }
+        p { color: #94a3b8; margin-bottom: 2rem; }
+
+        /* Timer and Progress */
+        .quiz-header { margin-bottom: 2rem; }
+        .timer { font-weight: bold; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+        
+        .progress-container {
+            background: #334155;
+            height: 6px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            background: var(--primary);
+            height: 100%;
+            width: 0%;
+            transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Buttons */
+        .btn-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin: 25px 0;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 15px 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1rem;
+            text-align: left;
+            transition: all 0.2s ease;
+        }
+
+        button:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        #start-btn, #restart-btn, #next-btn {
+            background: var(--primary);
+            text-align: center;
+            font-weight: 600;
+            width: 100%;
+        }
+
+        #next-btn { margin-top: 10px; }
+
+        .correct { background-color: var(--success) !important; border-color: var(--success); }
+        .wrong { background-color: var(--error) !important; border-color: var(--error); }
+
+        .quiz-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container">
+        <div id="start-screen" class="screen">
+            <h1>Engineers Quiz</h1>
+            <p>15 seconds per question. Are you ready?</p>
+            <button id="start-btn">Begin Challenge</button>
+        </div>
+
+        <div id="quiz-screen" class="screen hide">
+            <div class="quiz-header">
+                <div class="timer">⏱ <span id="time-left">15</span>s</div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress"></div>
+                </div>
+            </div>
+            <h2 id="question">Question text?</h2>
+            <div id="answer-buttons" class="btn-grid"></div>
+            <div class="quiz-footer">
+                <span id="question-counter">Question 1 of 5</span>
+                <button id="next-btn" class="hide" style="width: auto; padding: 10px 25px;">Next</button>
+            </div>
+        </div>
+
+        <div id="result-screen" class="screen hide">
+            <h2>Challenge Over</h2>
+            <p id="final-score">You scored 0/0</p>
+            <button id="restart-btn">Restart Quiz</button>
+        </div>
+    </div>
+
+    <script>
+        /* JAVASCRIPT LOGIC */
+        const questions = [
+            {
+                question: "Which data structure uses LIFO (Last In First Out)?",
+                answers: [
+                    { text: "Queue", correct: false },
+                    { text: "Stack", correct: true },
+                    { text: "Linked List", correct: false },
+                    { text: "Array", correct: false }
+                ]
+            },
+            {
+                question: "What is the time complexity of a Binary Search?",
+                answers: [
+                    { text: "O(n)", correct: false },
+                    { text: "O(n log n)", correct: false },
+                    { text: "O(log n)", correct: true },
+                    { text: "O(1)", correct: false }
+                ]
+            },
+            {
+                question: "Which HTTP method is typically used to update data?",
+                answers: [
+                    { text: "GET", correct: false },
+                    { text: "PUT/PATCH", correct: true },
+                    { text: "POST", correct: false },
+                    { text: "DELETE", correct: false }
+                ]
+            }
+        ];
+
+        let currentQuestionIndex, score, timer, timeLeft;
+
+        const startBtn = document.getElementById('start-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const questionElement = document.getElementById('question');
+        const answerButtonsElement = document.getElementById('answer-buttons');
+        const timerElement = document.getElementById('time-left');
+
+        startBtn.addEventListener('click', startQuiz);
+        nextBtn.addEventListener('click', () => {
+            currentQuestionIndex++;
+            setNextQuestion();
+        });
+
+        function startQuiz() {
+            startScreen.classList.add('hide');
+            resultScreen.classList.add('hide');
+            quizScreen.classList.remove('hide');
+            currentQuestionIndex = 0;
+            score = 0;
+            setNextQuestion();
+        }
+
+        function setNextQuestion() {
+            resetState();
+            showQuestion(questions[currentQuestionIndex]);
+            startTimer();
+        }
+
+        function showQuestion(question) {
+            questionElement.innerText = question.question;
+            document.getElementById('question-counter').innerText = `Question ${currentQuestionIndex + 1} of ${questions.length}`;
+            document.getElementById('progress').style.width = `${((currentQuestionIndex) / questions.length) * 100}%`;
+
+            question.answers.forEach(answer => {
+                const button = document.createElement('button');
+                button.innerText = answer.text;
+                if (answer.correct) button.dataset.correct = answer.correct;
+                button.addEventListener('click', selectAnswer);
+                answerButtonsElement.appendChild(button);
+            });
+        }
+
+        function resetState() {
+            clearInterval(timer);
+            nextBtn.classList.add('hide');
+            while (answerButtonsElement.firstChild) {
+                answerButtonsElement.removeChild(answerButtonsElement.firstChild);
+            }
+        }
+
+        function startTimer() {
+            timeLeft = 15;
+            timerElement.innerText = timeLeft;
+            timer = setInterval(() => {
+                timeLeft--;
+                timerElement.innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    handleTimeout();
+                }
+            }, 1000);
+        }
+
+        function selectAnswer(e) {
+            const selectedButton = e.target;
+            const isCorrect = selectedButton.dataset.correct === "true";
+            if (isCorrect) score++;
+            
+            revealAnswers();
+            clearInterval(timer);
+
+            if (questions.length > currentQuestionIndex + 1) {
+                nextBtn.classList.remove('hide');
+            } else {
+                setTimeout(showResults, 1200);
+            }
+        }
+
+        function handleTimeout() {
+            revealAnswers();
+            if (questions.length > currentQuestionIndex + 1) {
+                nextBtn.classList.remove('hide');
+            } else {
+                setTimeout(showResults, 1200);
+            }
+        }
+
+        function revealAnswers() {
+            Array.from(answerButtonsElement.children).forEach(button => {
+                const isCorrect = button.dataset.correct === "true";
+                button.classList.add(isCorrect ? 'correct' : 'wrong');
+                button.disabled = true;
+            });
+        }
+
+        function showResults() {
+            quizScreen.classList.add('hide');
+            resultScreen.classList.remove('hide');
+            document.getElementById('final-score').innerText = `Final Score: ${score} / ${questions.length}`;
+            document.getElementById('restart-btn').onclick = startQuiz;
+        }
+    </script>
+</body>
+</html>
